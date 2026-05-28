@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Random Cat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0e0e0e;
+      color: #f0ede6;
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 3rem;
+      font-weight: 400;
+      letter-spacing: -1px;
+      color: #f0ede6;
+    }
+
+    .tagline {
+      font-size: 10px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #555;
+      margin-top: 4px;
+    }
+
+    .frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #1a1a1a;
+      border: 1px solid #222;
+      overflow: hidden;
+    }
+
+    .frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+
+    .frame img.visible { opacity: 1; }
+
+    .skeleton {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .skeleton-paw {
+      font-size: 2rem;
+      animation: breathe 1.4s ease-in-out infinite;
+    }
+
+    .skeleton-text {
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #444;
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 0.2; transform: scale(0.9); }
+      50% { opacity: 0.8; transform: scale(1.1); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    button {
+      font-family: 'DM Mono', monospace;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    .btn-new {
+      flex: 1;
+      padding: 0.8rem;
+      background: #f0ede6;
+      color: #0e0e0e;
+      border: none;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    .btn-new:hover { background: #d6d3cc; }
+
+    .btn-save {
+      padding: 0.8rem 1.1rem;
+      background: transparent;
+      color: #555;
+      border: 1px solid #222;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+
+    .btn-save:hover { color: #f0ede6; border-color: #444; }
+    .btn-save.saved { color: #c0392b; border-color: #c0392b; }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 10px;
+      color: #444;
+      letter-spacing: 1px;
+    }
+
+    .saved-section { margin-top: 2rem; }
+
+    .saved-label {
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #444;
+      margin-bottom: 10px;
+    }
+
+    .saved-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 6px;
+    }
+
+    .thumb {
+      aspect-ratio: 1;
+      overflow: hidden;
+      cursor: pointer;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+
+    .thumb:hover { opacity: 1; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>meow.</h1>
+      <p class="tagline">a random cat machine</p>
+    </header>
+
+    <div class="frame" id="frame">
+      <div class="skeleton" id="skeleton">
+        <span class="skeleton-paw">🐾</span>
+        <span class="skeleton-text">fetching cat...</span>
+      </div>
+      <img id="catImg" alt="A random cat" />
+    </div>
+
+    <div class="controls">
+      <button class="btn-new" onclick="fetchCat()">✦ new cat</button>
+      <button class="btn-save" id="saveBtn" onclick="saveCat()" title="Save this cat">♡</button>
+    </div>
+
+    <div class="meta">
+      <span id="catCount">cat #0</span>
+      <span id="catId">—</span>
+    </div>
+
+    <div class="saved-section" id="savedSection" style="display:none">
+      <div class="saved-label">saved</div>
+      <div class="saved-grid" id="savedGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentUrl = '';
+    let count = 0;
+    const saved = [];
+
+    async function fetchCat() {
+      const img = document.getElementById('catImg');
+      const skeleton = document.getElementById('skeleton');
+      const saveBtn = document.getElementById('saveBtn');
+
+      img.classList.remove('visible');
+      skeleton.style.display = 'flex';
+      saveBtn.classList.remove('saved');
+      saveBtn.textContent = '♡';
+      count++;
+      document.getElementById('catCount').textContent = 'cat #' + count;
+      document.getElementById('catId').textContent = '...';
+
+      try {
+        const res = await fetch('https://api.thecatapi.com/v1/images/search');
+        const [data] = await res.json();
+        currentUrl = data.url;
+        document.getElementById('catId').textContent = data.id;
+
+        const tmp = new Image();
+        tmp.onload = () => {
+          img.src = currentUrl;
+          img.classList.add('visible');
+          skeleton.style.display = 'none';
+        };
+        tmp.onerror = () => {
+          skeleton.innerHTML = '<span style="color:#555;font-size:11px;letter-spacing:2px">failed to load 😿</span>';
+        };
+        tmp.src = currentUrl;
+      } catch {
+        skeleton.innerHTML = '<span style="color:#555;font-size:11px;letter-spacing:2px">network error 😿</span>';
+      }
+    }
+
+    function saveCat() {
+      if (!currentUrl || saved.includes(currentUrl)) return;
+      saved.push(currentUrl);
+
+      const btn = document.getElementById('saveBtn');
+      btn.classList.add('saved');
+      btn.textContent = '♥';
+
+      const section = document.getElementById('savedSection');
+      const grid = document.getElementById('savedGrid');
+      section.style.display = 'block';
+
+      const url = currentUrl;
+      const div = document.createElement('div');
+      div.className = 'thumb';
+      div.onclick = () => window.open(url, '_blank');
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'Saved cat';
+      div.appendChild(img);
+      grid.appendChild(div);
+    }
+
+    fetchCat();
+  </script>
+</body>
+</html>
